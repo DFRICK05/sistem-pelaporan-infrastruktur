@@ -1,0 +1,14 @@
+# Environment & Config
+.env
+config/database.local.php
+
+# Uploads (user-uploaded report photos)
+uploads/*
+!uploads/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
