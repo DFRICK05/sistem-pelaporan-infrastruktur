@@ -25,10 +25,8 @@ TRUNCATE TABLE `roles`;
 SET FOREIGN_KEY_CHECKS = 1;
 
 INSERT INTO `roles` (`id`, `kode`, `nama_peran`, `deskripsi`) VALUES
-(1, 'pelapor', 'Warga (Pelapor)', 'Melaporkan kerusakan infrastruktur, mengunggah foto & koordinat, dan memantau progres tiket.'),
-(2, 'rt_rw', 'Ketua RT/RW (Verifikator)', 'Memverifikasi kebenaran laporan di wilayahnya, menentukan prioritas, dan menyetujui atau menolak laporan.'),
-(3, 'admin', 'Admin Kecamatan / Dinas', 'Mengelola disposisi, menerbitkan surat tugas, mengelola master data, dan mencetak rekapitulasi Musrenbang.'),
-(4, 'petugas', 'Petugas Teknis Lapangan', 'Menindaklanjuti surat tugas, memperbarui progres lapangan, dan wajib mengunggah foto bukti setelah perbaikan.');
+(1, 'pelapor', 'Warga / User', 'Membuat laporan kerusakan, mengunggah foto & koordinat, mendukung laporan, dan memantau progres tiket.'),
+(3, 'admin', 'Administrator', 'Memegang kendali penuh: cek & approve/tolak laporan, jadwal & surat tugas, update penanganan, upload bukti selesai, master data, rekapitulasi, dan log aktivitas.');
 
 -- 6 Kelurahan di Kecamatan Kiaracondong, Kota Bandung
 INSERT INTO `wilayah` (`id`, `kode_wilayah`, `kelurahan`, `kecamatan`, `rw`, `rt`, `nama_ketua`, `kontak_ketua`, `latitude`, `longitude`) VALUES
@@ -55,16 +53,10 @@ INSERT INTO `kategori_kerusakan` (`id`, `kode`, `nama`, `deskripsi`, `default_di
 (7, 'lainnya', 'Infrastruktur Lainnya', 'Kerusakan fasilitas lingkungan lain yang belum tercakup kategori utama.', 4, 96, 'tool', '#4F6276');
 
 INSERT INTO `users` (`id`, `role_id`, `role`, `wilayah_id`, `dinas_id`, `nik`, `nip`, `nama`, `email`, `password`, `no_hp`, `alamat`, `jabatan`) VALUES
-(1, 3, 'admin', NULL, NULL, NULL, '198804152015021001', 'Rizky Pratama, S.STP', 'admin@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081122000001', 'Kantor Kec. Kiaracondong, Jl. Ibrahim Adjie No. 329', 'Admin Disposisi Kiaracondong'),
-(2, 2, 'rt_rw', 1, NULL, '3273021001750001', NULL, 'H. Asep Sunandar', 'rw01@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081220110101', 'Jl. Babakansari I No. 12, Kiaracondong', 'Ketua RW 01 Babakansari'),
-(3, 2, 'rt_rw', 2, NULL, '3273021403800002', NULL, 'Deden Suryana', 'rw02@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081220110102', 'Jl. Babakansurabaya No. 7, Kiaracondong', 'Ketua RW 02 Babakansurabaya'),
-(4, 2, 'rt_rw', 4, NULL, '3273025207830003', NULL, 'Siti Aminah', 'rw04@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081220110304', 'Jl. Kebonkangkung No. 25, Kiaracondong', 'Ketua RW 04 Kebonkangkung'),
-(5, 4, 'petugas', NULL, 1, NULL, '199203122019031004', 'Dadan Hermawan', 'petugas.bina@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081320220001', 'Unit Reaksi Cepat DSDABM Bandung Timur', 'Teknisi Jalan & Drainase'),
-(6, 4, 'petugas', NULL, 2, NULL, '199407212020121007', 'Fajar Nugroho', 'petugas.pju@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081320220002', 'Posko PJU Dishub Kiaracondong', 'Teknisi Kelistrikan PJU'),
-(7, 4, 'petugas', NULL, 4, NULL, '199111082018011002', 'Rendra Saputra', 'petugas.fasum@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081320220003', 'Tim Pemeliharaan Fasum DPKP', 'Teknisi Sarana & Taman'),
-(8, 1, 'pelapor', 1, NULL, '3273022205040008', NULL, 'Nanda Cahya Kusuma', 'nanda@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '085722334455', 'Jl. Ibrahim Adjie No. 14, Babakansari', 'Warga RT 01/RW 01'),
-(9, 1, 'pelapor', 2, NULL, '3273021809030009', NULL, 'Muhamad Dhaffa Ardisa', 'dhaffa@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '085822334466', 'Jl. Jakarta No. 32, Babakansurabaya', 'Warga RT 01/RW 02'),
-(10, 1, 'pelapor', 4, NULL, '3273026101980010', NULL, 'Rina Marlina', 'rina@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '087822334477', 'Jl. Kebonkangkung Raya No. 9', 'Warga RT 02/RW 04');
+(1, 3, 'admin', NULL, NULL, NULL, '198804152015021001', 'Rizky Pratama, S.STP', 'admin@kcd.go.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '081122000001', 'Kantor Kec. Kiaracondong, Jl. Ibrahim Adjie No. 329', 'Administrator Utama'),
+(8, 1, 'pelapor', 1, NULL, '3273022205040008', NULL, 'Nanda Cahya Kusuma', 'nanda@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '085722334455', 'Jl. Ibrahim Adjie No. 14, Babakansari', 'Warga / User'),
+(9, 1, 'pelapor', 2, NULL, '3273021809030009', NULL, 'Muhamad Dhaffa Ardisa', 'dhaffa@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '085822334466', 'Jl. Jakarta No. 32, Babakansurabaya', 'Warga / User'),
+(10, 1, 'pelapor', 4, NULL, '3273026101980010', NULL, 'Rina Marlina', 'rina@warga.id', '$2y$10$Xg1..muDrRPtrSLFwdFHEucK7yxGT4mb13X.8oIRPKrsUF20RW0xe', '087822334477', 'Jl. Kebonkangkung Raya No. 9', 'Warga / User');
 
 INSERT INTO `pengaturan_sistem` (`kunci`, `nilai`, `keterangan`) VALUES
 ('nama_instansi', 'Kecamatan Kiaracondong, Kota Bandung', 'Nama wilayah layanan utama'),

@@ -5,7 +5,7 @@
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/layout_app.php';
 
-$user = require_role($pdo, ['petugas', 'admin']);
+$user = require_role($pdo, ['admin']);
 $tab = $_GET['tab'] ?? 'aktif';
 
 $params = [];
@@ -27,12 +27,12 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
-render_app_header('Tugas Lapangan', $user, ['nav' => 'penugasan']);
+render_app_header('Penanganan & Selesai', $user, ['nav' => 'penugasan']);
 ?>
 
 <div class="mb-2">
-    <h2 style="font-size:1.3rem">Daftar Penugasan Teknis Lapangan</h2>
-    <p style="font-size:.88rem;color:var(--text-muted)">Perbarui progres pengerjaan di lokasi dan wajib lampirkan foto bukti kondisi akhir (after) sebelum menutup tiket menjadi Selesai.</p>
+    <h2 style="font-size:1.3rem">Penanganan &amp; Penyelesaian Laporan</h2>
+    <p style="font-size:.88rem;color:var(--text-muted)">Perbarui progres perbaikan di lapangan dan wajib lampirkan foto bukti kondisi akhir (after) sebelum menutup tiket menjadi Selesai.</p>
 </div>
 
 <div class="tabs">

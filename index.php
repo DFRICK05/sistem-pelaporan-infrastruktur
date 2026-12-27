@@ -1,211 +1,94 @@
 <?php
 /**
- * Halaman Utama Publik: Hero Split dengan Peta Leaflet Live + Quick Track + Alur 5 Tahap + Laporan Terbaru
+ * Halaman Pembuka (Splash Screen):
+ * Peta interaktif penuh Kecamatan Kiaracondong, Kota Bandung
+ * dengan identitas SIPRASKU dan tombol "Mulai" di tengah layar.
  */
 require_once __DIR__ . '/config/app.php';
-require_once __DIR__ . '/includes/layout_public.php';
 
-// Statistik ringkas publik
 $stats = $pdo->query(
-    "SELECT
-        COUNT(*) AS total,
-        SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) AS selesai,
-        SUM(CASE WHEN status IN ('terverifikasi','dijadwalkan','dikerjakan') THEN 1 ELSE 0 END) AS diproses,
-        SUM(CASE WHEN status = 'menunggu_verifikasi' THEN 1 ELSE 0 END) AS menunggu
+    "SELECT COUNT(*) AS total,
+            SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) AS selesai
      FROM laporan WHERE is_publik = 1"
 )->fetch();
 
-$avgRating = $pdo->query("SELECT COALESCE(ROUND(AVG(skor), 1), 0) FROM rating_penanganan")->fetchColumn();
-
-// 6 laporan terbaru publik
-$recent = $pdo->query(
-    "SELECT id, kode_tiket, judul, status, prioritas, kategori_nama, kategori_warna,
-            rw, rt, alamat, foto_laporan, foto_perbaikan, dukungan_count, created_at
-     FROM v_laporan_lengkap
-     WHERE is_publik = 1
-     ORDER BY created_at DESC
-     LIMIT 6"
-)->fetchAll();
-
-$centerLat = (float)get_setting($pdo, 'peta_lat', '-6.9236');
-$centerLng = (float)get_setting($pdo, 'peta_lng', '107.6462');
-
-render_public_header('Beranda', ['nav' => 'home', 'leaflet' => true]);
+$centerLat = (float)get_setting($pdo, 'peta_lat', (string)MAP_CENTER_LAT);
+$centerLng = (float)get_setting($pdo, 'peta_lng', (string)MAP_CENTER_LNG);
 ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#071322">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title><?= e(APP_NAME) ?> — Kec. Kiaracondong, Kota Bandung</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230D7A6D'/%3E%3Cpath d='M16 5L6 10v12l10 5 10-5V10L16 5z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+    <link rel="stylesheet" href="<?= e(url('assets/css/effects.css')) ?>">
+</head>
+<body class="splash-body fx-grain">
+    <div id="splash-map" aria-hidden="true"></div>
+    <div class="splash-overlay" aria-hidden="true"></div>
 
-<section class="hero-split">
-    <div class="container hero-grid">
-        <div class="hero-copy">
-            <h1>Lapor kerusakan infrastruktur, pantau sampai tuntas.</h1>
-            <p>Laporkan jalan berlubang, lampu PJU padam, saluran drainase tersumbat, dan fasilitas umum rusak lengkap dengan foto dan titik peta. Setiap tiket melewati verifikasi berjenjang hingga bukti perbaikan before&ndash;after.</p>
-            <div class="hero-cta">
-                <a href="<?= e(url('laporan_buat.php')) ?>" class="btn btn-teal btn-lg">Buat Laporan Baru</a>
-                <a href="<?= e(url('peta.php')) ?>" class="btn btn-ghost-light btn-lg">Buka Peta Penuh</a>
+    <main class="splash-stage">
+        <div class="splash-center splash-spotlight-card">
+            <div class="splash-emblem" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/>
+                    <path d="M12 22V12"/>
+                    <path d="M3 7l9 5 9-5"/>
+                    <circle cx="12" cy="12" r="1.6" fill="currentColor"/>
+                </svg>
             </div>
-            <form class="hero-track" action="<?= e(url('lacak.php')) ?>" method="get">
-                <input type="text" name="kode" placeholder="Masukkan kode tiket (mis. INF-20261202-0001)" aria-label="Kode tiket">
-                <button type="submit" class="btn btn-amber btn-sm">Lacak Tiket</button>
-            </form>
-        </div>
-
-        <div class="hero-map-card">
-            <div class="hero-map-bar">
-                <strong>Sebaran Laporan Aktif &mdash; Kec. Kiaracondong</strong>
-                <span id="hero-map-count">Memuat titik...</span>
-            </div>
-            <div id="hero-map"></div>
-        </div>
-    </div>
-</section>
-
-<div class="container stats-ribbon">
-    <div class="stats-ribbon-inner">
-        <div class="ribbon-stat">
-            <div class="num"><?= (int)$stats['total'] ?></div>
-            <div class="lbl">Total laporan tercatat</div>
-        </div>
-        <div class="ribbon-stat">
-            <div class="num teal"><?= (int)$stats['selesai'] ?></div>
-            <div class="lbl">Selesai diperbaiki</div>
-        </div>
-        <div class="ribbon-stat">
-            <div class="num amber"><?= (int)$stats['diproses'] + (int)$stats['menunggu'] ?></div>
-            <div class="lbl">Dalam antrean &amp; pengerjaan</div>
-        </div>
-        <div class="ribbon-stat">
-            <div class="num"><?= number_format((float)$avgRating, 1) ?> / 5</div>
-            <div class="lbl">Indeks kepuasan warga</div>
-        </div>
-    </div>
-</div>
-
-<section class="section">
-    <div class="container">
-        <div class="section-head">
-            <div>
-                <h2>Alur kerja berjenjang lima tahap</h2>
-                <p>Status tiket dikunci berurutan di level aplikasi maupun basis data agar setiap perbaikan tervalidasi dan terdokumentasi dengan foto before&ndash;after.</p>
-            </div>
-        </div>
-        <div class="workflow-strip">
-            <div class="wf-step active-accent">
-                <div class="wf-num">Tahap 1</div>
-                <h3>Pengaduan warga</h3>
-                <p>Pilih kategori, tandai titik koordinat pada peta, dan unggah foto awal kondisi kerusakan.</p>
-                <span class="wf-actor">Warga (Pelapor)</span>
-            </div>
-            <div class="wf-step">
-                <div class="wf-num">Tahap 2</div>
-                <h3>Verifikasi wilayah</h3>
-                <p>Pengecekan lapangan, penetapan tingkat prioritas, atau penolakan disertai alasan jelas.</p>
-                <span class="wf-actor">Ketua RT/RW</span>
-            </div>
-            <div class="wf-step">
-                <div class="wf-num">Tahap 3</div>
-                <h3>Disposisi kelurahan</h3>
-                <p>Penerbitan nomor surat tugas resmi dan penunjukan petugas teknis beserta target SLA.</p>
-                <span class="wf-actor">Admin Kelurahan</span>
-            </div>
-            <div class="wf-step">
-                <div class="wf-num">Tahap 4</div>
-                <h3>Penanganan teknis</h3>
-                <p>Tim lapangan mengerjakan perbaikan, mencatat progres, dan melaporkan kendala teknis.</p>
-                <span class="wf-actor">Petugas Teknis</span>
-            </div>
-            <div class="wf-step active-accent">
-                <div class="wf-num">Tahap 5</div>
-                <h3>Bukti selesai</h3>
-                <p>Wajib unggah foto kondisi akhir sebelum penutupan tiket, lalu warga memberi rating.</p>
-                <span class="wf-actor">Petugas &amp; Warga</span>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="section">
-    <div class="container">
-        <div class="section-head">
-            <div>
-                <h2>Laporan terbaru di wilayah Anda</h2>
-                <p>Pantau aduan masyarakat secara terbuka dan klik salah satu kartu untuk melihat linimasa penanganan lengkap.</p>
-            </div>
-            <a href="<?= e(url('peta.php')) ?>" class="btn btn-outline btn-sm">Lihat semua di peta</a>
+            <h1 class="splash-title"><?= e(APP_NAME) ?></h1>
+            <p class="splash-subtitle">Sistem Pelaporan Kerusakan Infrastruktur &amp; Fasilitas Umum<br>Kecamatan Kiaracondong, Kota Bandung</p>
+            <a href="<?= e(url('beranda.php')) ?>" class="splash-start-btn fx-magnetic">Mulai</a>
         </div>
 
-        <?php if (!$recent): ?>
-        <div class="card empty-state">
-            <h3>Belum ada laporan tercatat</h3>
-            <p>Database masih kosong. Jadilah yang pertama melaporkan kerusakan infrastruktur atau fasilitas umum di wilayah Anda.</p>
-            <a href="<?= e(url('laporan_buat.php')) ?>" class="btn btn-teal">Buat Laporan Pertama</a>
-        </div>
-        <?php else: ?>
-        <div class="report-grid">
-            <?php foreach ($recent as $r):
-                $sm = status_meta($r['status']);
-            ?>
-            <article class="report-card">
-                <a href="<?= e(url('laporan_detail.php?id=' . (int)$r['id'])) ?>" class="report-thumb">
-                    <img src="<?= e(asset_url($r['foto_laporan'])) ?>" alt="<?= e($r['judul']) ?>" loading="lazy">
-                    <span class="badge <?= e($sm['class']) ?> status-float"><?= e($sm['short']) ?></span>
-                    <?php if (!empty($r['foto_perbaikan'])): ?>
-                        <span class="ba-pill">Before&ndash;After</span>
-                    <?php endif; ?>
-                </a>
-                <div class="report-body">
-                    <div class="report-meta">
-                        <span class="mono"><?= e($r['kode_tiket']) ?></span>
-                        <span>RW <?= e($r['rw']) ?>/RT <?= e($r['rt']) ?></span>
-                    </div>
-                    <h3><a href="<?= e(url('laporan_detail.php?id=' . (int)$r['id'])) ?>"><?= e($r['judul']) ?></a></h3>
-                    <p class="report-addr"><?= e($r['alamat']) ?></p>
-                    <div class="report-foot">
-                        <span><?= e($r['kategori_nama']) ?></span>
-                        <span><?= (int)$r['dukungan_count'] ?> dukungan</span>
-                    </div>
-                </div>
-            </article>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-    </div>
-</section>
+        <footer class="splash-footer">
+            <span class="splash-pill">
+                <span class="status-dot-live"></span>
+                <span><?= (int)$stats['total'] ?> laporan tercatat &bull; <?= (int)$stats['selesai'] ?> selesai &bull; 6 Kelurahan</span>
+            </span>
+        </footer>
+    </main>
 
-<?php
-$scripts = <<<JS
-<script>
-document.addEventListener('DOMContentLoaded', async () => {
-  const map = L.map('hero-map', { scrollWheelZoom: false }).setView([{$centerLat}, {$centerLng}], 14);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>window.APP_BASE_URL = <?= json_encode(BASE_URL) ?>;</script>
+    <script src="<?= e(url('assets/js/app.js')) ?>"></script>
+    <script src="<?= e(url('assets/js/effects.js')) ?>"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const map = window.createKcdMap('splash-map', {
+        center: [<?= $centerLat ?>, <?= $centerLng ?>],
+        zoom: 14,
+        scrollWheelZoom: false
+      });
+      if (map.zoomControl) map.zoomControl.remove();
+      map.dragging.disable();
+      map.touchZoom.disable();
+      map.doubleClickZoom.disable();
+      map.boxZoom.disable();
+      map.keyboard.disable();
 
-  try {
-    const res = await fetch((window.APP_BASE_URL || '') + '/api/laporan_map.php');
-    const json = await res.json();
-    const countEl = document.getElementById('hero-map-count');
-    if (countEl) countEl.textContent = json.count + ' titik laporan';
-    const bounds = [];
-    (json.data || []).forEach((item) => {
-      const marker = L.marker([item.lat, item.lng], {
-        icon: window.createCivicMarker(item.status_color)
-      }).addTo(map);
-      marker.bindPopup(
-        '<div class="map-popup">' +
-          '<img src="' + item.foto + '" alt="">' +
-          '<div style="font-size:11px;color:#4f6276;font-family:monospace">' + item.kode_tiket + '</div>' +
-          '<h4>' + item.judul + '</h4>' +
-          '<p>' + item.status_label + ' &bull; ' + item.wilayah + '</p>' +
-          '<a href="' + item.detail_url + '" class="btn btn-teal btn-sm btn-block">Buka detail tiket</a>' +
-        '</div>'
-      );
-      bounds.push([item.lat, item.lng]);
+      try {
+        const res = await fetch((window.APP_BASE_URL || '') + '/api/laporan_map.php');
+        const json = await res.json();
+        (json.data || []).forEach((item) => {
+          L.marker([item.lat, item.lng], {
+            icon: window.createCivicMarker(item.status_color),
+            interactive: false
+          }).addTo(map);
+        });
+      } catch (e) {
+        // Biarkan peta latar tetap tampil
+      }
     });
-    if (bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24] });
-  } catch (e) {
-    console.error(e);
-  }
-});
-</script>
-JS;
-render_public_footer(['leaflet' => true, 'scripts' => $scripts]);
+    </script>
+</body>
+</html>

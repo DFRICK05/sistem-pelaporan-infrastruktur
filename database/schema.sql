@@ -105,7 +105,7 @@ CREATE TABLE `kategori_kerusakan` (
 CREATE TABLE `users` (
   `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   `role_id` INT UNSIGNED NOT NULL,
-  `role` ENUM('pelapor', 'rt_rw', 'admin', 'petugas') NOT NULL DEFAULT 'pelapor',
+  `role` ENUM('pelapor', 'admin') NOT NULL DEFAULT 'pelapor',
   `wilayah_id` INT UNSIGNED NULL,
   `dinas_id` INT UNSIGNED NULL,
   `nik` VARCHAR(16) NULL UNIQUE,

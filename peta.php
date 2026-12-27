@@ -32,7 +32,7 @@ render_public_header('Peta Sebaran Laporan', ['nav' => 'peta', 'leaflet' => true
             <select id="f-status" class="form-control">
                 <option value="">Semua status</option>
                 <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
-                <option value="terverifikasi">Terverifikasi RT/RW</option>
+                <option value="terverifikasi">Disetujui Admin</option>
                 <option value="dijadwalkan">Dijadwalkan</option>
                 <option value="dikerjakan">Dalam Penanganan</option>
                 <option value="selesai">Selesai Diperbaiki</option>
@@ -102,7 +102,9 @@ render_public_header('Peta Sebaran Laporan', ['nav' => 'peta', 'leaflet' => true
                     </tr>
                 </thead>
                 <tbody id="map-table-body">
-                    <tr><td colspan="7" style="text-align:center;padding:1.5rem">Memuat data peta...</td></tr>
+                    <tr><td colspan="7"><span class="skel-bar" style="width:100%"></span></td></tr>
+                    <tr><td colspan="7"><span class="skel-bar" style="width:82%"></span></td></tr>
+                    <tr><td colspan="7"><span class="skel-bar" style="width:92%"></span></td></tr>
                 </tbody>
             </table>
         </div>
@@ -113,11 +115,7 @@ render_public_header('Peta Sebaran Laporan', ['nav' => 'peta', 'leaflet' => true
 $scripts = <<<JS
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-  const map = L.map('public-map').setView([{$centerLat}, {$centerLng}], 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
+  const map = window.createKcdMap('public-map', { center: [{$centerLat}, {$centerLng}], zoom: 14 });
   const layerGroup = L.layerGroup().addTo(map);
 
   const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));

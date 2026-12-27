@@ -32,8 +32,8 @@ render_app_header('Disposisi & Surat Tugas', $user, ['nav' => 'disposisi']);
 ?>
 
 <div class="mb-2">
-    <h2 style="font-size:1.3rem">Disposisi Kelurahan &amp; Surat Tugas Resmi</h2>
-    <p style="font-size:.88rem;color:var(--text-muted)">Terbitkan nomor surat tugas resmi kepada dinas dan petugas teknis untuk setiap laporan yang telah diverifikasi Ketua RT/RW.</p>
+    <h2 style="font-size:1.3rem">Disposisi &amp; Penerbitan Surat Tugas</h2>
+    <p style="font-size:.88rem;color:var(--text-muted)">Jadwalkan penanganan dan terbitkan nomor surat tugas resmi ke dinas pelaksana untuk setiap laporan yang sudah disetujui (Approved).</p>
 </div>
 
 <div class="tabs">

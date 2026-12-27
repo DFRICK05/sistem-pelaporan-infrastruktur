@@ -112,7 +112,7 @@ function status_meta(string $status): array
 {
     $map = [
         'menunggu_verifikasi' => ['label' => 'Menunggu Verifikasi', 'short' => 'Menunggu', 'class' => 'badge-pending', 'color' => '#B45309', 'step' => 1],
-        'terverifikasi'       => ['label' => 'Terverifikasi RT/RW', 'short' => 'Terverifikasi', 'class' => 'badge-verified', 'color' => '#0369A1', 'step' => 2],
+        'terverifikasi'       => ['label' => 'Disetujui Admin', 'short' => 'Disetujui', 'class' => 'badge-verified', 'color' => '#0369A1', 'step' => 2],
         'dijadwalkan'         => ['label' => 'Dijadwalkan', 'short' => 'Dijadwalkan', 'class' => 'badge-scheduled', 'color' => '#4338CA', 'step' => 3],
         'dikerjakan'          => ['label' => 'Dalam Penanganan', 'short' => 'Dikerjakan', 'class' => 'badge-progress', 'color' => '#D98218', 'step' => 4],
         'selesai'             => ['label' => 'Selesai Diperbaiki', 'short' => 'Selesai', 'class' => 'badge-done', 'color' => '#0D7A6D', 'step' => 5],
@@ -135,11 +135,9 @@ function prioritas_meta(string $prioritas): array
 function role_label(string $role): string
 {
     return match ($role) {
-        'pelapor' => 'Warga (Pelapor)',
-        'rt_rw'   => 'Ketua RT/RW',
-        'admin'   => 'Admin Kelurahan',
-        'petugas' => 'Petugas Teknis',
-        default   => ucfirst($role),
+        'admin'   => 'Administrator',
+        'pelapor' => 'Warga / User',
+        default   => 'Warga / User',
     };
 }
 

@@ -152,3 +152,60 @@ window.statusColorMap = {
   selesai: '#0D7A6D',
   ditolak: '#C9362E',
 };
+
+/**
+ * Batas peta khusus Kecamatan Kiaracondong, Kota Bandung
+ * Mencegah zoom out ke seluruh dunia / geser keluar wilayah layanan.
+ */
+window.KCD_BOUNDS = [
+  [-6.9460, 107.6280], // Barat-Daya (SW)
+  [-6.8960, 107.6680], // Timur-Laut (NE)
+];
+window.KCD_CENTER = [-6.9236, 107.6462];
+window.KCD_MIN_ZOOM = 13;
+window.KCD_MAX_ZOOM = 18;
+
+window.isInKiaracondong = function (lat, lng) {
+  return (
+    lat >= window.KCD_BOUNDS[0][0] &&
+    lat <= window.KCD_BOUNDS[1][0] &&
+    lng >= window.KCD_BOUNDS[0][1] &&
+    lng <= window.KCD_BOUNDS[1][1]
+  );
+};
+
+window.createKcdMap = function (elId, options) {
+  const opts = options || {};
+  const center = opts.center || window.KCD_CENTER;
+  const zoom = Math.max(window.KCD_MIN_ZOOM, Math.min(window.KCD_MAX_ZOOM, opts.zoom || 14));
+  const mapOpts = {
+    center: center,
+    zoom: zoom,
+    minZoom: window.KCD_MIN_ZOOM,
+    maxZoom: window.KCD_MAX_ZOOM,
+    maxBounds: window.KCD_BOUNDS,
+    maxBoundsViscosity: 1.0,
+    worldCopyJump: false,
+    scrollWheelZoom: opts.scrollWheelZoom !== undefined ? opts.scrollWheelZoom : true,
+  };
+
+  const map = L.map(elId, mapOpts);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    minZoom: window.KCD_MIN_ZOOM,
+    maxZoom: window.KCD_MAX_ZOOM,
+    noWrap: true,
+    attribution: '&copy; OpenStreetMap &bull; Area Layanan Kec. Kiaracondong',
+  }).addTo(map);
+
+  // Garis batas tipis area layanan Kec. Kiaracondong
+  L.rectangle(window.KCD_BOUNDS, {
+    color: '#0D7A6D',
+    weight: 2,
+    dashArray: '6, 6',
+    fill: false,
+    opacity: 0.65,
+    interactive: false,
+  }).addTo(map);
+
+  return map;
+};

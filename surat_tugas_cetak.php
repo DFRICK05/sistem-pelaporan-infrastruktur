@@ -3,7 +3,7 @@
  * Cetak Surat Tugas / Disposisi Resmi (Print-Friendly)
  */
 require_once __DIR__ . '/config/app.php';
-$user = require_role($pdo, ['admin', 'petugas', 'rt_rw']);
+$user = require_role($pdo, ['admin']);
 
 $id = (int)($_GET['id'] ?? 0);
 $stmt = $pdo->prepare(

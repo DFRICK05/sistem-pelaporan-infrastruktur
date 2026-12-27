@@ -5,7 +5,7 @@
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/layout_app.php';
 
-$user = require_role($pdo, ['admin', 'rt_rw']);
+$user = require_role($pdo, ['admin']);
 
 // Ekspor CSV
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
@@ -31,7 +31,18 @@ $summary = $pdo->query(
 
 $perKategori = $pdo->query("SELECT * FROM v_statistik_kategori ORDER BY total_laporan DESC")->fetchAll();
 $perWilayah = $pdo->query("SELECT * FROM v_statistik_wilayah ORDER BY total_laporan DESC")->fetchAll();
-$perPetugas = $pdo->query("SELECT * FROM v_kinerja_petugas ORDER BY total_selesai DESC")->fetchAll();
+$perDinas = $pdo->query(
+    "SELECT d.singkatan, d.nama_dinas,
+            COUNT(l.id) AS total_ditugaskan,
+            SUM(CASE WHEN l.status IN ('dijadwalkan','dikerjakan') THEN 1 ELSE 0 END) AS sedang_aktif,
+            SUM(CASE WHEN l.status = 'selesai' THEN 1 ELSE 0 END) AS total_selesai,
+            ROUND(AVG(r.skor), 2) AS rata_rating
+     FROM dinas_instansi d
+     LEFT JOIN laporan l ON l.dinas_id = d.id
+     LEFT JOIN rating_penanganan r ON r.laporan_id = l.id
+     GROUP BY d.id, d.singkatan, d.nama_dinas
+     ORDER BY total_ditugaskan DESC"
+)->fetchAll();
 
 render_app_header('Rekapitulasi & Laporan Musrenbang', $user, ['nav' => 'rekap', 'charts' => true]);
 ?>
@@ -39,7 +50,7 @@ render_app_header('Rekapitulasi & Laporan Musrenbang', $user, ['nav' => 'rekap',
 <div class="between mb-2 no-print">
     <div>
         <h2 style="font-size:1.35rem">Rekapitulasi &amp; Statistik Infrastruktur</h2>
-        <p style="font-size:.88rem;color:var(--text-muted)">Ringkasan berbasis view SQL (<code>v_statistik_kategori</code>, <code>v_statistik_wilayah</code>, <code>v_kinerja_petugas</code>) untuk bahan evaluasi Musrenbang.</p>
+        <p style="font-size:.88rem;color:var(--text-muted)">Ringkasan berbasis view SQL (<code>v_statistik_kategori</code>, <code>v_statistik_wilayah</code>) dan agregasi dinas pelaksana untuk bahan evaluasi Musrenbang.</p>
     </div>
     <div class="row">
         <a href="?export=csv" class="btn btn-outline btn-sm">Ekspor CSV</a>
@@ -111,15 +122,14 @@ render_app_header('Rekapitulasi & Laporan Musrenbang', $user, ['nav' => 'rekap',
     </div>
 
     <div class="card card-flush">
-        <div class="card-header"><h3>Kinerja Petugas Teknis</h3></div>
+        <div class="card-header"><h3>Rekapitulasi per Dinas Pelaksana</h3></div>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Petugas</th><th>Dinas</th><th>Ditugaskan</th><th>Aktif</th><th>Selesai</th><th>Rating</th></tr></thead>
+                <thead><tr><th>Dinas / Unit</th><th>Ditugaskan</th><th>Aktif</th><th>Selesai</th><th>Rating</th></tr></thead>
                 <tbody>
-                    <?php foreach ($perPetugas as $p): ?>
+                    <?php foreach ($perDinas as $p): ?>
                     <tr>
-                        <td><strong><?= e($p['petugas_nama']) ?></strong><div style="font-size:.75rem;color:var(--text-muted)"><?= e($p['jabatan']) ?></div></td>
-                        <td><?= e($p['dinas_singkatan'] ?: '-') ?></td>
+                        <td><strong><?= e($p['singkatan']) ?></strong><div style="font-size:.75rem;color:var(--text-muted)"><?= e($p['nama_dinas']) ?></div></td>
                         <td><?= (int)$p['total_ditugaskan'] ?></td>
                         <td><?= (int)$p['sedang_aktif'] ?></td>
                         <td><?= (int)$p['total_selesai'] ?></td>

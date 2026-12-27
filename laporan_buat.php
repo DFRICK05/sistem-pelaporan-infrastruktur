@@ -6,7 +6,7 @@
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/layout_app.php';
 
-$user = require_role($pdo, ['pelapor', 'admin', 'rt_rw']);
+$user = require_role($pdo, ['pelapor', 'admin']);
 
 $kategoris = $pdo->query("SELECT id, nama, deskripsi, sla_jam_default FROM kategori_kerusakan WHERE is_active = 1 ORDER BY nama")->fetchAll();
 $wilayahs = $pdo->query("SELECT id, kelurahan, rw, rt, latitude, longitude FROM wilayah WHERE is_active = 1 ORDER BY rw, rt")->fetchAll();
@@ -33,7 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($wilayahId <= 0) $errors[] = 'Pilih wilayah RW/RT lokasi kejadian.';
     if (mb_strlen($deskripsi) < 15) $errors[] = 'Deskripsi kerusakan minimal 15 karakter agar mudah diverifikasi.';
     if (mb_strlen($alamat) < 6) $errors[] = 'Alamat detail lokasi wajib diisi.';
-    if ($lat == 0.0 || $lng == 0.0) $errors[] = 'Tentukan titik lokasi kerusakan pada peta.';
+    if ($lat == 0.0 || $lng == 0.0) {
+        $errors[] = 'Tentukan titik lokasi kerusakan pada peta.';
+    } elseif (!is_in_kiaracondong($lat, $lng)) {
+        $errors[] = 'Koordinat berada di luar wilayah layanan Kecamatan Kiaracondong, Kota Bandung (Lat -6.946 s.d. -6.896, Lng 107.628 s.d. 107.668).';
+    }
 
     $upload = null;
     if (!$errors) {
@@ -66,8 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lf->execute([$laporanId, (int)$user['id'], $upload['path'], 'Foto kondisi awal: ' . $judul, $upload['mime'], $upload['size']]);
 
             tambah_riwayat($pdo, $laporanId, (int)$user['id'], null, 'menunggu_verifikasi', 'Laporan dikirim melalui formulir digital lengkap dengan foto awal dan koordinat lokasi.');
-            kirim_notifikasi_role($pdo, 'rt_rw', $laporanId, 'Laporan Baru Menunggu Verifikasi', "Tiket {$kodeTiket} ({$judul}) menunggu pengecekan wilayah Anda.", 'warning', $wilayahId);
-            kirim_notifikasi_role($pdo, 'admin', $laporanId, 'Laporan Warga Masuk', "Tiket baru {$kodeTiket} tercatat di sistem dan menunggu verifikasi RT/RW.", 'info');
+            kirim_notifikasi_role($pdo, 'admin', $laporanId, 'Laporan Warga Baru Masuk', "Tiket baru {$kodeTiket} ({$judul}) menunggu pengecekan & persetujuan Anda.", 'warning');
             log_aktivitas($pdo, (int)$user['id'], 'buat_laporan', 'laporan', $laporanId, "Membuat tiket {$kodeTiket}");
 
             $pdo->commit();
@@ -89,7 +92,7 @@ render_app_header('Buat Laporan Baru', $user, ['nav' => 'buat', 'leaflet' => tru
 <div class="between mb-2">
     <div>
         <h2 style="font-size:1.3rem">Formulir Pengaduan Infrastruktur (Tahap 1)</h2>
-        <p style="font-size:.88rem;color:var(--text-muted)">Setelah dikirim, sistem menerbitkan kode tiket unik dan mengirim notifikasi otomatis ke Ketua RT/RW wilayah terkait.</p>
+        <p style="font-size:.88rem;color:var(--text-muted)">Setelah dikirim, sistem menerbitkan kode tiket unik dan mengirim notifikasi otomatis ke Administrator untuk diperiksa &amp; disetujui.</p>
     </div>
 </div>
 
@@ -145,7 +148,7 @@ render_app_header('Buat Laporan Baru', $user, ['nav' => 'buat', 'leaflet' => tru
                     <option value="darurat" <?= ($_POST['prioritas'] ?? '') === 'darurat' ? 'selected' : '' ?>>Darurat &mdash; Membahayakan keselamatan</option>
                     <option value="rendah" <?= ($_POST['prioritas'] ?? '') === 'rendah' ? 'selected' : '' ?>>Rendah &mdash; Kerusakan minor</option>
                 </select>
-                <span class="form-hint">Prioritas akhir ditetapkan oleh Ketua RT/RW saat verifikasi.</span>
+                <span class="form-hint">Prioritas akhir ditetapkan oleh Administrator saat pengecekan &amp; approve.</span>
             </div>
 
             <div class="form-group">
@@ -219,11 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const coordStatus = document.getElementById('coord-status');
   const wilayahSelect = document.getElementById('wilayah_id');
 
-  const map = L.map('picker-map').setView([{$initLat}, {$initLng}], 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap'
-  }).addTo(map);
+  const map = window.createKcdMap('picker-map', { center: [{$initLat}, {$initLng}], zoom: 15 });
 
   const marker = L.marker([{$initLat}, {$initLng}], { draggable: true }).addTo(map);
   let geocodeTimer = null;
@@ -277,18 +276,27 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const setCoord = (lat, lng, options = {}) => {
+    if (!window.isInKiaracondong(lat, lng)) {
+      if (coordStatus) {
+        coordStatus.textContent = 'Lokasi di luar wilayah layanan Kecamatan Kiaracondong, Kota Bandung.';
+        coordStatus.style.color = 'var(--red)';
+      }
+      marker.setLatLng([normalizeNum(latInput.value) || window.KCD_CENTER[0], normalizeNum(lngInput.value) || window.KCD_CENTER[1]]);
+      return false;
+    }
     const pan = options.pan === true;
     const zoom = options.zoom || 17;
     const geocode = options.geocode !== false;
     latInput.value = Number(lat).toFixed(8);
     lngInput.value = Number(lng).toFixed(8);
     marker.setLatLng([lat, lng]);
-    if (pan) map.setView([lat, lng], zoom);
+    if (pan) map.setView([lat, lng], Math.min(window.KCD_MAX_ZOOM, Math.max(window.KCD_MIN_ZOOM, zoom)));
     if (coordStatus) coordStatus.textContent = '';
     if (geocode) {
       clearTimeout(geocodeTimer);
       geocodeTimer = setTimeout(() => reverseGeocode(lat, lng), 220);
     }
+    return true;
   };
 
   const parsePairAndJump = (rawText) => {
@@ -297,10 +305,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const la = normalizeNum(match[1]);
     const ln = normalizeNum(match[2]);
     if (!isNaN(la) && !isNaN(ln) && la >= -90 && la <= 90 && ln >= -180 && ln <= 180) {
-      setCoord(la, ln, { pan: true, zoom: 17, geocode: true });
-      if (coordStatus) {
-        coordStatus.textContent = 'Peta dipindahkan ke koordinat ' + la.toFixed(6) + ', ' + ln.toFixed(6);
-        coordStatus.style.color = 'var(--teal-dark)';
+      if (setCoord(la, ln, { pan: true, zoom: 17, geocode: true })) {
+        if (coordStatus) {
+          coordStatus.textContent = 'Peta dipindahkan ke koordinat ' + la.toFixed(6) + ', ' + ln.toFixed(6);
+          coordStatus.style.color = 'var(--teal-dark)';
+        }
       }
       return true;
     }
@@ -319,10 +328,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return;
     }
-    setCoord(la, ln, { pan: true, zoom: 17, geocode: true });
-    if (coordStatus) {
-      coordStatus.textContent = 'Peta dipindahkan ke koordinat ' + la.toFixed(6) + ', ' + ln.toFixed(6);
-      coordStatus.style.color = 'var(--teal-dark)';
+    if (setCoord(la, ln, { pan: true, zoom: 17, geocode: true })) {
+      if (coordStatus) {
+        coordStatus.textContent = 'Peta dipindahkan ke koordinat ' + la.toFixed(6) + ', ' + ln.toFixed(6);
+        coordStatus.style.color = 'var(--teal-dark)';
+      }
     }
   };
 

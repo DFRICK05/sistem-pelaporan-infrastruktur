@@ -38,32 +38,20 @@ render_public_header('Masuk', ['nav' => 'login']);
 
 <main class="auth-wrap">
     <div>
-        <h1 style="font-size:2.1rem;margin-bottom:.75rem">Satu portal untuk empat peran penanganan.</h1>
-        <p style="color:var(--text-muted);font-size:1rem;max-width:46ch;margin-bottom:1.25rem">Masuk sesuai akun Anda untuk membuat aduan warga, memverifikasi laporan tingkat RT/RW, menerbitkan surat disposisi kelurahan, atau mengunggah bukti perbaikan di lapangan.</p>
+        <h1 style="font-size:2.1rem;margin-bottom:.75rem">Satu portal, dua peran yang jelas.</h1>
+        <p style="color:var(--text-muted);font-size:1rem;max-width:46ch;margin-bottom:1.25rem">Masuk sebagai <strong>Warga / User</strong> untuk mengirim laporan dan memantau status, atau sebagai <strong>Administrator</strong> untuk memverifikasi, menyetujui, menindaklanjuti, dan mengelola seluruh sistem.</p>
 
         <div class="demo-accounts">
             <h4>Akun demo (klik untuk isi otomatis &mdash; password: <code>password123</code>)</h4>
             <div class="demo-list">
                 <button type="button" class="demo-btn" data-email="admin@kcd.go.id" data-password="password123">
-                    <strong>Admin Kiaracondong</strong><code>admin@kcd.go.id</code>
-                </button>
-                <button type="button" class="demo-btn" data-email="rw01@kcd.go.id" data-password="password123">
-                    <strong>Ketua RW 01 Babakansari</strong><code>rw01@kcd.go.id</code>
-                </button>
-                <button type="button" class="demo-btn" data-email="rw02@kcd.go.id" data-password="password123">
-                    <strong>Ketua RW 02 Babakansurabaya</strong><code>rw02@kcd.go.id</code>
-                </button>
-                <button type="button" class="demo-btn" data-email="petugas.bina@kcd.go.id" data-password="password123">
-                    <strong>Petugas Teknis DSDABM</strong><code>petugas.bina@kcd.go.id</code>
-                </button>
-                <button type="button" class="demo-btn" data-email="petugas.pju@kcd.go.id" data-password="password123">
-                    <strong>Petugas Teknis PJU</strong><code>petugas.pju@kcd.go.id</code>
+                    <strong>Administrator (Kontrol Penuh)</strong><code>admin@kcd.go.id</code>
                 </button>
                 <button type="button" class="demo-btn" data-email="nanda@warga.id" data-password="password123">
-                    <strong>Warga (Nanda Cahya)</strong><code>nanda@warga.id</code>
+                    <strong>Warga / User (Nanda Cahya)</strong><code>nanda@warga.id</code>
                 </button>
                 <button type="button" class="demo-btn" data-email="dhaffa@warga.id" data-password="password123">
-                    <strong>Warga (Muhamad Dhaffa)</strong><code>dhaffa@warga.id</code>
+                    <strong>Warga / User (Muhamad Dhaffa)</strong><code>dhaffa@warga.id</code>
                 </button>
             </div>
         </div>

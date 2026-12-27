@@ -5,7 +5,7 @@
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/layout_app.php';
 
-$user = require_role($pdo, ['rt_rw', 'admin']);
+$user = require_role($pdo, ['admin']);
 $tab = $_GET['tab'] ?? 'menunggu_verifikasi';
 $validTabs = ['menunggu_verifikasi', 'terverifikasi', 'ditolak', 'semua'];
 if (!in_array($tab, $validTabs, true)) $tab = 'menunggu_verifikasi';
@@ -28,12 +28,12 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
-render_app_header('Verifikasi Wilayah RT/RW', $user, ['nav' => 'verifikasi']);
+render_app_header('Verifikasi & Approve', $user, ['nav' => 'verifikasi']);
 ?>
 
 <div class="mb-2">
-    <h2 style="font-size:1.3rem">Antrean Verifikasi Laporan <?= $user['rw'] ? '(RW ' . e($user['rw']) . '/RT ' . e($user['rt']) . ')' : '(Semua Wilayah)' ?></h2>
-    <p style="font-size:.88rem;color:var(--text-muted)">Diurutkan berdasarkan tingkat prioritas (Darurat &rsaquo; Tinggi &rsaquo; Normal &rsaquo; Rendah). Klik <strong>Tinjau</strong> untuk menyetujui atau menolak laporan.</p>
+    <h2 style="font-size:1.3rem">Antrean Cek &amp; Approve Laporan</h2>
+    <p style="font-size:.88rem;color:var(--text-muted)">Diurutkan berdasarkan tingkat prioritas (Darurat &rsaquo; Tinggi &rsaquo; Normal &rsaquo; Rendah). Klik <strong>Tinjau</strong> untuk menyetujui atau menolak laporan warga.</p>
 </div>
 
 <div class="tabs">

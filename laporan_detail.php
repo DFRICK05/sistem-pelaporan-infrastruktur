@@ -44,13 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
     $role = $user['role'];
 
     try {
-        if ($action === 'verifikasi_setujui' && in_array($role, ['rt_rw', 'admin'], true) && $laporan['status'] === 'menunggu_verifikasi') {
-            if ($role === 'rt_rw' && $user['wilayah_id'] && (int)$user['wilayah_id'] !== (int)$laporan['wilayah_id']) {
-                throw new RuntimeException('Anda hanya dapat memverifikasi laporan di wilayah RW Anda.');
-            }
+        if ($action === 'verifikasi_setujui' && $role === 'admin' && $laporan['status'] === 'menunggu_verifikasi') {
             $prioritas = in_array($_POST['prioritas'] ?? '', ['rendah', 'normal', 'tinggi', 'darurat'], true) ? $_POST['prioritas'] : $laporan['prioritas'];
             $catatan = trim($_POST['catatan_verifikasi'] ?? '');
-            if (mb_strlen($catatan) < 5) throw new RuntimeException('Catatan hasil survei/verifikasi minimal 5 karakter.');
+            if (mb_strlen($catatan) < 5) throw new RuntimeException('Catatan hasil verifikasi/pengecekan minimal 5 karakter.');
 
             $pdo->beginTransaction();
             $pdo->prepare(
@@ -66,16 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
                 }
             }
 
-            tambah_riwayat($pdo, $id, (int)$user['id'], 'menunggu_verifikasi', 'terverifikasi', "Diverifikasi dengan prioritas " . ucfirst($prioritas) . ". {$catatan}");
-            kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Laporan Terverifikasi RT/RW', "Tiket {$laporan['kode_tiket']} telah disetujui dan diteruskan ke Kelurahan.", 'info');
-            kirim_notifikasi_role($pdo, 'admin', $id, 'Siap Disposisi Kelurahan', "Tiket {$laporan['kode_tiket']} (prioritas {$prioritas}) siap diterbitkan surat tugas.", 'warning');
+            tambah_riwayat($pdo, $id, (int)$user['id'], 'menunggu_verifikasi', 'terverifikasi', "Disetujui Admin dengan prioritas " . ucfirst($prioritas) . ". {$catatan}");
+            kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Laporan Disetujui Admin', "Tiket {$laporan['kode_tiket']} telah diperiksa dan disetujui untuk dijadwalkan.", 'info');
             log_aktivitas($pdo, (int)$user['id'], 'verifikasi_setujui', 'laporan', $id, "Menyetujui {$laporan['kode_tiket']} prioritas {$prioritas}");
             $pdo->commit();
-            set_flash('success', 'Laporan berhasil diverifikasi dan diteruskan ke Admin Kelurahan.');
+            set_flash('success', 'Laporan berhasil disetujui! Sekarang Anda dapat menjadwalkan penanganan & menerbitkan Surat Tugas.');
             redirect('laporan_detail.php?id=' . $id);
         }
 
-        if ($action === 'verifikasi_tolak' && in_array($role, ['rt_rw', 'admin'], true) && in_array($laporan['status'], ['menunggu_verifikasi', 'terverifikasi'], true)) {
+        if ($action === 'verifikasi_tolak' && $role === 'admin' && in_array($laporan['status'], ['menunggu_verifikasi', 'terverifikasi'], true)) {
             $alasan = trim($_POST['alasan_tolak'] ?? '');
             if (mb_strlen($alasan) < 10) throw new RuntimeException('Alasan penolakan wajib minimal 10 karakter.');
             $pdo->beginTransaction();
@@ -91,12 +87,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
 
         if ($action === 'disposisi' && $role === 'admin' && $laporan['status'] === 'terverifikasi') {
             $dinasId = (int)($_POST['dinas_id'] ?? 0);
-            $petugasId = (int)($_POST['petugas_id'] ?? 0);
+            $petugasId = (int)$user['id']; // Admin sebagai PIC tunggal penanggung jawab
             $targetSelesai = trim($_POST['target_selesai'] ?? '');
             $estimasiBiaya = $_POST['estimasi_biaya'] !== '' ? (float)$_POST['estimasi_biaya'] : null;
             $instruksi = trim($_POST['instruksi_kerja'] ?? '');
-            if ($dinasId <= 0 || $petugasId <= 0 || $targetSelesai === '' || mb_strlen($instruksi) < 10) {
-                throw new RuntimeException('Lengkapi dinas, petugas teknis, target selesai, dan instruksi kerja minimal 10 karakter.');
+            if ($dinasId <= 0 || $targetSelesai === '' || mb_strlen($instruksi) < 10) {
+                throw new RuntimeException('Lengkapi dinas pelaksana, target selesai, dan instruksi kerja minimal 10 karakter.');
             }
             $nomorSurat = generate_nomor_surat($pdo);
             $pdo->beginTransaction();
@@ -109,20 +105,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
                  VALUES (?, ?, ?, ?, ?, ?, CURDATE(), ?, ?, 'aktif')"
             )->execute([$nomorSurat, $id, $dinasId, $petugasId, (int)$user['id'], $instruksi, $targetSelesai, $laporan['prioritas']]);
 
-            tambah_riwayat($pdo, $id, (int)$user['id'], 'terverifikasi', 'dijadwalkan', "Diterbitkan Surat Tugas {$nomorSurat}. Target selesai: " . format_tanggal($targetSelesai) . ". {$instruksi}");
-            kirim_notifikasi($pdo, $petugasId, $id, 'Surat Tugas Baru', "Anda ditugaskan pada {$nomorSurat} untuk tiket {$laporan['kode_tiket']}.", 'warning');
+            tambah_riwayat($pdo, $id, (int)$user['id'], 'terverifikasi', 'dijadwalkan', "Dijadwalkan dengan Surat Tugas {$nomorSurat}. Target selesai: " . format_tanggal($targetSelesai) . ". {$instruksi}");
             kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Laporan Dijadwalkan', "Tiket {$laporan['kode_tiket']} telah dijadwalkan dengan Surat Tugas {$nomorSurat}.", 'info');
             log_aktivitas($pdo, (int)$user['id'], 'terbit_surat_tugas', 'laporan', $id, "Menerbitkan {$nomorSurat}");
             $pdo->commit();
-            set_flash('success', "Disposisi berhasil! Surat Tugas {$nomorSurat} telah diterbitkan.");
+            set_flash('success', "Berhasil dijadwalkan! Surat Tugas {$nomorSurat} telah diterbitkan.");
             redirect('laporan_detail.php?id=' . $id);
         }
 
-        if ($action === 'mulai_kerja' && in_array($role, ['petugas', 'admin'], true) && $laporan['status'] === 'dijadwalkan') {
-            if ($role === 'petugas' && (int)$laporan['petugas_id'] !== (int)$user['id']) {
-                throw new RuntimeException('Tiket ini bukan penugasan Anda.');
-            }
-            $catatan = trim($_POST['catatan_petugas'] ?? 'Tim teknis tiba di lokasi dan memulai proses perbaikan.');
+        if ($action === 'mulai_kerja' && $role === 'admin' && $laporan['status'] === 'dijadwalkan') {
+            $catatan = trim($_POST['catatan_petugas'] ?? 'Penanganan lapangan dimulai oleh tim terkait.');
             $kendala = trim($_POST['kendala_teknis'] ?? '');
             $pdo->beginTransaction();
             $pdo->prepare("UPDATE laporan SET status='dikerjakan', catatan_petugas=?, kendala_teknis=?, tgl_mulai_kerja=NOW() WHERE id=?")
@@ -130,14 +122,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
             $pdo->prepare("UPDATE surat_tugas SET status_tugas='dikerjakan', catatan_lapangan=? WHERE laporan_id=?")
                 ->execute([$catatan, $id]);
             tambah_riwayat($pdo, $id, (int)$user['id'], 'dijadwalkan', 'dikerjakan', $catatan . ($kendala !== '' ? " (Kendala: {$kendala})" : ''));
-            kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Perbaikan Sedang Dikerjakan', "Petugas telah memulai pengerjaan pada tiket {$laporan['kode_tiket']}.", 'info');
+            kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Perbaikan Sedang Dikerjakan', "Penanganan pada tiket {$laporan['kode_tiket']} sedang berlangsung.", 'info');
             log_aktivitas($pdo, (int)$user['id'], 'mulai_kerja', 'laporan', $id, "Memulai pekerjaan {$laporan['kode_tiket']}");
             $pdo->commit();
             set_flash('success', 'Status tiket diperbarui menjadi Dalam Penanganan.');
             redirect('laporan_detail.php?id=' . $id);
         }
 
-        if ($action === 'update_progres' && in_array($role, ['petugas', 'admin'], true) && $laporan['status'] === 'dikerjakan') {
+        if ($action === 'update_progres' && $role === 'admin' && $laporan['status'] === 'dikerjakan') {
             $catatan = trim($_POST['catatan_petugas'] ?? '');
             $kendala = trim($_POST['kendala_teknis'] ?? '');
             $pdo->prepare("UPDATE laporan SET catatan_petugas=?, kendala_teknis=? WHERE id=?")
@@ -153,10 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
             redirect('laporan_detail.php?id=' . $id);
         }
 
-        if ($action === 'selesaikan' && in_array($role, ['petugas', 'admin'], true) && $laporan['status'] === 'dikerjakan') {
-            if ($role === 'petugas' && (int)$laporan['petugas_id'] !== (int)$user['id']) {
-                throw new RuntimeException('Tiket ini bukan penugasan Anda.');
-            }
+        if ($action === 'selesaikan' && $role === 'admin' && $laporan['status'] === 'dikerjakan') {
             $catatan = trim($_POST['catatan_selesai'] ?? '');
             if (mb_strlen($catatan) < 10) throw new RuntimeException('Catatan penyelesaian minimal 10 karakter.');
             $up = upload_foto($_FILES['foto_perbaikan'] ?? [], 'after');
@@ -171,7 +160,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $user) {
                 ->execute([$catatan, $id]);
             tambah_riwayat($pdo, $id, (int)$user['id'], 'dikerjakan', 'selesai', "Perbaikan selesai dengan foto bukti after. {$catatan}");
             kirim_notifikasi($pdo, (int)$laporan['user_id'], $id, 'Laporan Selesai Diperbaiki!', "Tiket {$laporan['kode_tiket']} telah tuntas. Lihat foto before-after dan berikan ulasan Anda.", 'success');
-            kirim_notifikasi_role($pdo, 'admin', $id, 'Tiket Ditutup Selesai', "Petugas menyelesaikan tiket {$laporan['kode_tiket']} beserta bukti foto.", 'success');
             log_aktivitas($pdo, (int)$user['id'], 'selesaikan_laporan', 'laporan', $id, "Menyelesaikan {$laporan['kode_tiket']}");
             $pdo->commit();
             set_flash('success', 'Laporan resmi ditutup sebagai Selesai dengan bukti foto before–after!');
@@ -237,15 +225,13 @@ if ($user) {
 }
 
 $dinasList = [];
-$petugasList = [];
 if ($user && $user['role'] === 'admin' && $laporan['status'] === 'terverifikasi') {
     $dinasList = $pdo->query("SELECT id, nama_dinas, singkatan FROM dinas_instansi WHERE is_active = 1 ORDER BY nama_dinas")->fetchAll();
-    $petugasList = $pdo->query("SELECT id, nama, dinas_id, jabatan FROM users WHERE role = 'petugas' AND is_active = 1 ORDER BY nama")->fetchAll();
 }
 
 $sm = status_meta($laporan['status']);
 $pm = prioritas_meta($laporan['prioritas']);
-$steps = [1 => 'Diterima', 2 => 'Verifikasi RT/RW', 3 => 'Dijadwalkan', 4 => 'Dikerjakan', 5 => 'Selesai'];
+$steps = [1 => 'Diterima', 2 => 'Disetujui Admin', 3 => 'Dijadwalkan', 4 => 'Dikerjakan', 5 => 'Selesai'];
 
 if ($user) {
     render_app_header('Detail Tiket ' . $laporan['kode_tiket'], $user, ['leaflet' => true]);
@@ -272,7 +258,7 @@ if ($user) {
             <span class="dukungan-text"><?= $isSupported ? 'Didukung' : 'Saya Juga Terdampak' ?></span>
             (<span class="dukungan-count"><?= (int)$laporan['dukungan_count'] ?></span>)
         </button>
-        <?php if ($suratTugas && $user && in_array($user['role'], ['admin', 'petugas', 'rt_rw'], true)): ?>
+        <?php if ($suratTugas && $user && $user['role'] === 'admin'): ?>
             <a href="<?= e(url('surat_tugas_cetak.php?id=' . (int)$suratTugas['id'])) ?>" target="_blank" class="btn btn-navy btn-sm">Cetak Surat Tugas</a>
         <?php endif; ?>
     </div>
@@ -338,10 +324,10 @@ if ($user) {
             <?php endif; ?>
         </div>
 
-        <!-- PANEL AKSI SESUAI PERAN & TAHAP -->
-        <?php if ($user && in_array($user['role'], ['rt_rw', 'admin'], true) && $laporan['status'] === 'menunggu_verifikasi'): ?>
+        <!-- PANEL AKSI ADMIN -->
+        <?php if ($user && $user['role'] === 'admin' && $laporan['status'] === 'menunggu_verifikasi'): ?>
         <div class="card" style="border-top:3px solid var(--amber)">
-            <h3 style="font-size:1.05rem;margin-bottom:.75rem">Panel Verifikasi Wilayah (Tahap 2)</h3>
+            <h3 style="font-size:1.05rem;margin-bottom:.75rem">Panel Cek &amp; Approve Admin (Tahap 2)</h3>
             <form method="post" enctype="multipart/form-data" class="stack">
                 <?= csrf_field() ?>
                 <div class="form-grid">
@@ -358,18 +344,18 @@ if ($user) {
                         <input type="file" name="foto_survei" accept="image/jpeg,image/png,image/webp" class="form-control">
                     </div>
                     <div class="form-group full">
-                        <label>Catatan Hasil Verifikasi <span class="req">*</span></label>
-                        <textarea name="catatan_verifikasi" class="form-control" placeholder="Hasil pengecekan kondisi di lapangan..."></textarea>
+                        <label>Catatan Hasil Pengecekan <span class="req">*</span></label>
+                        <textarea name="catatan_verifikasi" class="form-control" placeholder="Hasil pengecekan kondisi laporan..."></textarea>
                     </div>
                 </div>
-                <button type="submit" name="action" value="verifikasi_setujui" class="btn btn-teal">Setujui &amp; Teruskan ke Kelurahan</button>
+                <button type="submit" name="action" value="verifikasi_setujui" class="btn btn-teal">Approve &amp; Lanjut ke Penjadwalan</button>
             </form>
             <hr style="border:none;border-top:1px solid var(--border);margin:1.1rem 0">
             <form method="post" class="stack">
                 <?= csrf_field() ?>
                 <div class="form-group">
                     <label>Tolak Laporan (wajib isi alasan)</label>
-                    <textarea name="alasan_tolak" class="form-control" style="min-height:66px" placeholder="Contoh: Duplikat dengan tiket INF-... atau di luar kewenangan kelurahan."></textarea>
+                    <textarea name="alasan_tolak" class="form-control" style="min-height:66px" placeholder="Contoh: Duplikat atau di luar kewenangan."></textarea>
                 </div>
                 <button type="submit" name="action" value="verifikasi_tolak" class="btn btn-danger btn-sm" style="align-self:flex-start">Tolak Laporan</button>
             </form>
@@ -383,21 +369,12 @@ if ($user) {
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="disposisi">
                 <div class="form-grid">
-                    <div class="form-group">
-                        <label>Dinas / Instansi Terkait <span class="req">*</span></label>
+                    <div class="form-group full">
+                        <label>Dinas / Unit Pelaksana <span class="req">*</span></label>
                         <select name="dinas_id" class="form-control" required>
-                            <option value="">-- Pilih dinas --</option>
+                            <option value="">-- Pilih dinas pelaksana --</option>
                             <?php foreach ($dinasList as $d): ?>
                                 <option value="<?= (int)$d['id'] ?>"><?= e($d['singkatan']) ?> &mdash; <?= e($d['nama_dinas']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Tugaskan Petugas Teknis <span class="req">*</span></label>
-                        <select name="petugas_id" class="form-control" required>
-                            <option value="">-- Pilih petugas --</option>
-                            <?php foreach ($petugasList as $pt): ?>
-                                <option value="<?= (int)$pt['id'] ?>"><?= e($pt['nama']) ?> (<?= e($pt['jabatan']) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -419,7 +396,7 @@ if ($user) {
         </div>
         <?php endif; ?>
 
-        <?php if ($user && in_array($user['role'], ['petugas', 'admin'], true) && $laporan['status'] === 'dijadwalkan'): ?>
+        <?php if ($user && $user['role'] === 'admin' && $laporan['status'] === 'dijadwalkan'): ?>
         <div class="card" style="border-top:3px solid var(--amber)">
             <h3 style="font-size:1.05rem;margin-bottom:.75rem">Mulai Penanganan Lapangan (Tahap 4)</h3>
             <form method="post" class="stack">
@@ -438,7 +415,7 @@ if ($user) {
         </div>
         <?php endif; ?>
 
-        <?php if ($user && in_array($user['role'], ['petugas', 'admin'], true) && $laporan['status'] === 'dikerjakan'): ?>
+        <?php if ($user && $user['role'] === 'admin' && $laporan['status'] === 'dikerjakan'): ?>
         <div class="card" style="border-top:3px solid var(--teal)">
             <h3 style="font-size:1.05rem;margin-bottom:.75rem">Selesaikan Pekerjaan &amp; Bukti Foto After (Tahap 5)</h3>
             <p class="form-hint mb-2">Aturan validasi aktif: tiket <strong>tidak dapat</strong> ditutup sebagai Selesai sebelum foto bukti perbaikan (after) diunggah.</p>
@@ -544,7 +521,7 @@ if ($user) {
                 <div class="between">
                     <?php if ($user['role'] !== 'pelapor'): ?>
                         <label style="font-size:.84rem;display:flex;align-items:center;gap:.4rem">
-                            <input type="checkbox" name="is_internal" value="1"> Catatan internal (hanya terlihat RT/RW, Admin &amp; Petugas)
+                            <input type="checkbox" name="is_internal" value="1"> Catatan internal (hanya terlihat Administrator)
                         </label>
                     <?php else: ?><span></span><?php endif; ?>
                     <button type="submit" class="btn btn-navy btn-sm">Kirim Komentar</button>
@@ -628,8 +605,7 @@ $pinColor = $sm['color'];
 $scripts = <<<JS
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-  const m = L.map('detail-map').setView([{$lat}, {$lng}], 17);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m);
+  const m = window.createKcdMap('detail-map', { center: [{$lat}, {$lng}], zoom: 16 });
   L.marker([{$lat}, {$lng}], { icon: window.createCivicMarker('{$pinColor}') }).addTo(m);
 });
 </script>

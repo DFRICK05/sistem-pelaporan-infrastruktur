@@ -96,26 +96,18 @@ function has_role(array $user, array $roles): bool
  */
 function allowed_next_statuses(string $currentStatus, string $role): array
 {
+    if ($role !== 'admin') {
+        return [];
+    }
     $map = [
-        'menunggu_verifikasi' => [
-            'rt_rw' => ['terverifikasi', 'ditolak'],
-            'admin' => ['terverifikasi', 'ditolak'],
-        ],
-        'terverifikasi' => [
-            'admin' => ['dijadwalkan', 'ditolak'],
-        ],
-        'dijadwalkan' => [
-            'petugas' => ['dikerjakan'],
-            'admin'   => ['dikerjakan', 'ditolak'],
-        ],
-        'dikerjakan' => [
-            'petugas' => ['selesai'],
-            'admin'   => ['selesai'],
-        ],
-        'selesai' => [],
-        'ditolak' => [],
+        'menunggu_verifikasi' => ['terverifikasi', 'ditolak'],
+        'terverifikasi'       => ['dijadwalkan', 'ditolak'],
+        'dijadwalkan'         => ['dikerjakan', 'ditolak'],
+        'dikerjakan'          => ['selesai'],
+        'selesai'             => [],
+        'ditolak'             => [],
     ];
-    return $map[$currentStatus][$role] ?? [];
+    return $map[$currentStatus] ?? [];
 }
 
 function can_view_laporan(array $laporan, ?array $user): bool
@@ -126,7 +118,7 @@ function can_view_laporan(array $laporan, ?array $user): bool
     if (!$user) {
         return false;
     }
-    if (in_array($user['role'], ['admin', 'rt_rw', 'petugas'], true)) {
+    if ($user['role'] === 'admin') {
         return true;
     }
     return (int)$laporan['user_id'] === (int)$user['id'];
